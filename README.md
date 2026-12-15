@@ -32,6 +32,7 @@
 ## Updates
 | Version | What's new |
 |---|---|
+| **v7** | **☕ Support button:** a new link in the menu opens the Donate tab on the Ninebolt website. Donating is optional and never unlocks anything: the game stays 100% free |
 | **v6** | **🌅 New track: Sunset Docks**, a harbor at golden hour with shipping containers, giant cranes and a lighthouse. Its big full-width ramp launches you over a water channel: make the jump or splash down and slow right down! Plus a name box in the account card for the new **🏆 Ninebolt leaderboards** on the website |
 | **v5** | **👻 Ghost racer:** in Time Trial your best lap replays as a see-through car to race against (beat it and it becomes your new ghost). **🎁 Daily rewards:** claim coins every day, 7-day streak up to ◎ 400. **🏆 11 achievements** with coin rewards (Big Air, Sideways 2,000-point drift, Shocker, World Tour, Full Garage and more) and a trophy list with progress bars |
 | **v4.4** | **Runs smoother:** everything that never moves (buildings, trees, lamps, the car bodies) is now merged into a few big pieces, so each frame draws 36–59% less (Frost Peak went from 670 draw calls to 274). **Fast graphics** now really lightens the load (lower resolution and no shadows, not just no glow), and the game switches to it by itself if your device struggles mid-race |
