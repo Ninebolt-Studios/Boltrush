@@ -711,6 +711,77 @@ function renderMenu() {
 }
 /* ---------- playtime rewards: time spent racing, saved to your account ---------- */
 function fmtT(sec) { sec = Math.max(0, sec | 0); const h = sec / 3600 | 0, m = (sec % 3600) / 60 | 0; return h ? h + 'h' + (m ? ' ' + m + 'm' : '') : Math.max(1, m) + 'm'; }
+const SOC = { game: 'Boltrush', pre: 'br', rooms: false };
+/* ---------- 👥 friends (one friend code for every Ninebolt game) + 💬 quick chat in online rooms ---------- */
+const NB_GAMES = { ki: ['Knockout Isles', '/Knockout-Isles/'], fs: ['Four Square Smash', '/4-square-smash/'], si: ['Send It', '/Send-It-/'], br: ['Boltrush', '/Boltrush/'] };
+const FR = { list: (() => { const out = []; for (const k of ['nb-friends', 'dl-cfriends']) { try { const a = JSON.parse(localStorage.getItem(k) || '[]'); if (Array.isArray(a)) for (const u of a) if (typeof u === 'string' && u.length < 64 && !out.includes(u)) out.push(u); } catch (e) {} } return out.slice(0, 60); })(), data: {} };
+function frSave() { try { localStorage.setItem('nb-friends', JSON.stringify(FR.list)); localStorage.setItem('dl-cfriends', JSON.stringify(FR.list)); } catch (e) {} }
+const fcodeOf = uid => (uid || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase();
+const frMsg = t => { const m = $('frMsg'); if (m) m.textContent = t || ''; };
+function myRoom() { return SOC.rooms && NET.role !== 'off' && NET.code && state !== 'play' && state !== 'paused' ? SOC.pre + ':' + NET.code : ''; }
+function presencePut() {
+  if (!CLOUD.user || !CLOUD.db) return;
+  CLOUD.db.collection('presence').doc(CLOUD.user.uid).set({ name: String(SAVE.name || 'Player').slice(0, 16), code: fcodeOf(CLOUD.user.uid), at: Date.now(), party: '', playing: SOC.game, room: myRoom() }).catch(() => {});
+}
+async function friendsRefresh() {
+  if (!CLOUD.user || !CLOUD.db) { renderFriends(); return; }
+  await Promise.all(FR.list.map(uid => CLOUD.db.collection('presence').doc(uid).get().then(d => { if (d.exists) FR.data[uid] = d.data(); }).catch(() => {})));
+  renderFriends();
+}
+function renderFriends() {
+  const box = $('frList'), mine = $('frMine'); if (!box) return; box.textContent = '';
+  if (mine) mine.innerHTML = CLOUD.user ? 'Your friend code: <b class="fcode"></b> · the same in every Ninebolt game' : 'Sign in to your account (below) to get a friend code and see when friends are online.';
+  if (CLOUD.user && mine) mine.querySelector('.fcode').textContent = fcodeOf(CLOUD.user.uid);
+  if (!FR.list.length) { const e = document.createElement('div'); e.className = 'best'; e.textContent = 'No friends added yet. Swap friend codes and add each other.'; box.appendChild(e); return; }
+  const rows = FR.list.map(uid => { const d = FR.data[uid] || {}; return { uid, d, on: !!(d.at && Date.now() - d.at < 150000) }; }).sort((a, b) => b.on - a.on);
+  for (const { uid, d, on } of rows) {
+    const row = document.createElement('div'); row.className = 'fr'; const dot = document.createElement('i'); dot.className = 'dot' + (on ? ' on' : ''); row.appendChild(dot);
+    const nm = document.createElement('b'); nm.textContent = (d.name || 'Friend') + (on ? ' · ' + (d.playing ? 'in ' + d.playing : 'online') : ' · offline'); row.appendChild(nm);
+    const rm = on && typeof d.room === 'string' ? d.room.match(/^(ki|fs|si):([A-Z]{4})$/) : null;
+    if (rm) { const j = document.createElement('button'); j.type = 'button'; j.className = 'go sea'; j.textContent = rm[1] === SOC.pre ? 'Join' : 'Join in ' + NB_GAMES[rm[1]][0];
+      j.onclick = () => { if (rm[1] === SOC.pre) { if (NET.role !== 'off') { frMsg('Leave your room first.'); return; } if ($('codeJoin')) $('codeJoin').value = rm[2]; joinRoom(rm[2]); } else location.href = NB_GAMES[rm[1]][1] + '?join=' + rm[2]; }; row.appendChild(j); }
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'go alt'; x.textContent = '✕'; x.title = 'Remove friend'; x.onclick = () => { FR.list = FR.list.filter(u => u !== uid); frSave(); renderFriends(); }; row.appendChild(x);
+    box.appendChild(row);
+  }
+}
+async function friendAdd() {
+  const code = ($('frIn').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 6) { frMsg('Friend codes are 6 letters/numbers.'); return; }
+  if (!CLOUD.user || !CLOUD.db) { frMsg('Sign in first (Account, below).'); return; }
+  if (code === fcodeOf(CLOUD.user.uid)) { frMsg('That’s your own code 😄'); return; }
+  frMsg('Looking…');
+  try { const q = await CLOUD.db.collection('presence').where('code', '==', code).limit(1).get();
+    if (!q.docs.length) { frMsg('No player with that code yet (they need to sign in once).'); return; }
+    const uid = q.docs[0].id; if (!FR.list.includes(uid)) { FR.list.unshift(uid); frSave(); } FR.data[uid] = q.docs[0].data(); $('frIn').value = ''; frMsg('Friend added: ' + (FR.data[uid].name || 'Player') + ' 🎉'); renderFriends();
+  } catch (e) { frMsg('Could not add friend right now. Try again.'); }
+}
+function frOnAuth() { presencePut(); friendsRefresh(); }
+setInterval(() => { if (!CLOUD.user || document.hidden) return; presencePut(); if (state === 'menu') friendsRefresh(); }, 45000);
+setTimeout(() => { try { $('frAdd').onclick = friendAdd; $('frIn').addEventListener('keydown', e => { if (e.key === 'Enter') friendAdd(); }); renderFriends(); } catch (e) {} }, 0);
+// 💬 quick chat: preset messages only (nothing to moderate), sent to everyone in your online room
+const QC = ['👋 Hi!', 'GG 🤝', 'Nice! 🔥', "Let's go! 💪", '😂😂', 'Oops 😅', 'Rematch? 🔁', 'Good luck! 🍀', 'Wait for me ⏳', 'Ready! ✅'];
+const QCS = { last: 0, peers: {} };
+function qcShow(name, k) {
+  const t = QC[k | 0]; if (!t) return; const f = $('qcFeed'), line = document.createElement('div'), b = document.createElement('b'); b.textContent = String(name || 'Player').slice(0, 14) + ': '; line.appendChild(b); line.appendChild(document.createTextNode(t));
+  f.appendChild(line); while (f.children.length > 5) f.firstChild.remove(); setTimeout(() => line.classList.add('out'), 6000); setTimeout(() => line.remove(), 6600);
+  const lob = $('qcLobFeed'); if (lob) { const l2 = line.cloneNode(true); l2.classList.remove('out'); lob.appendChild(l2); while (lob.children.length > 4) lob.firstChild.remove(); }
+  try { tone(1046, 0.06, 'triangle', 0.05); } catch (e) {}
+}
+function qcSend(k) {
+  if (!SOC.rooms || NET.role === 'off') return; const now = performance.now(); if (now - QCS.last < 1200) return; QCS.last = now;
+  if (NET.role === 'host') { const n = String(SAVE.name || 'Host').slice(0, 14); qcShow(n, k); netSend({ t: 'qc', n, k }); } else { try { NET.host.send({ t: 'qc', k }); } catch (e) {} }
+  $('qcBar').classList.add('hide');
+}
+function qcHost(pid, k) { // a player in my room said something: pass it on to everyone
+  const now = performance.now(); if (now - (QCS.peers[pid] || 0) < 1000 || !QC[k | 0]) return; QCS.peers[pid] = now;
+  const m = NET.members.find(x => x.pid === pid), n = String(m ? m.name : 'Player').slice(0, 14); qcShow(n, k); netSend({ t: 'qc', n, k: k | 0 });
+}
+setTimeout(() => { try {
+  for (const id of ['qcBar', 'qcLob']) { const box = $(id); QC.forEach((t, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = e => { e.stopPropagation(); qcSend(i); }; box.appendChild(b); }); }
+  $('qcBtn').onclick = e => { e.stopPropagation(); $('qcBar').classList.toggle('hide'); };
+  setInterval(() => { const on = SOC.rooms && NET.role !== 'off' && (state === 'play' || state === 'paused'); $('qcBtn').classList.toggle('hide', !on); if (!on) $('qcBar').classList.add('hide'); }, 400);
+} catch (e) {} }, 0);
+// links like ?join=ABCD (from a friend's Join button in another game) open that room
+setTimeout(() => { try { const j = new URLSearchParams(location.search).get('join'); if (SOC.rooms && j && /^[A-Za-z]{4}$/.test(j)) { history.replaceState(null, '', location.pathname); setTimeout(() => { if (NET.role === 'off') { if ($('codeJoin')) $('codeJoin').value = j.toUpperCase(); joinRoom(j); } }, 1500); } } catch (e) {} }, 0);
 function checkPlaytime() { if (XMAS && !SAVE.glows.includes('xmas')) { SAVE.glows.push('xmas'); save(); setTimeout(() => { try { toastMenu('🎄 Merry Christmas! Free Candy Cane underglow'); } catch (e) {} }, 400); } let got = null; for (const [k, g] of Object.entries(GLOWS)) if (g.play && (SAVE.playT || 0) >= g.play && !SAVE.glows.includes(k)) { SAVE.glows.push(k); got = g; } if (got) { save(); try { toastMenu('⏱ Playtime reward unlocked: ' + got.n + ' underglow!'); } catch (e) {} } }
 setInterval(() => { if (state === 'race' && R && !R.tut && !document.hidden) { SAVE.playT = (SAVE.playT || 0) + 5; checkPlaytime(); if (((SAVE.playT / 5) | 0) % 6 === 0) save(); } }, 5000);
 function toastMenu(t) { const b = $('raceBtn'), o = b.textContent; b.textContent = t; setTimeout(() => b.textContent = o, 1800); }
@@ -740,7 +811,7 @@ function cloudInit() {
   CLOUD.ready = loadJs(base + 'firebase-app-compat.js').then(() => Promise.all([loadJs(base + 'firebase-auth-compat.js'), loadJs(base + 'firebase-firestore-compat.js')])).then(() => {
     if (!(firebase.apps && firebase.apps.length)) firebase.initializeApp(FB_CFG);
     CLOUD.auth = firebase.auth(); CLOUD.db = firebase.firestore();
-    CLOUD.auth.onAuthStateChanged(u => { CLOUD.user = u || null; acUI(); if (u) cloudSync(true); });
+    CLOUD.auth.onAuthStateChanged(u => { CLOUD.user = u || null; acUI(); if (u) cloudSync(true); try { frOnAuth(); } catch (e) {} });
     return true;
   }).catch(e => { CLOUD.ready = null; acMsg('Could not reach the account server. Check your internet and try again.'); throw e; });
   return CLOUD.ready;

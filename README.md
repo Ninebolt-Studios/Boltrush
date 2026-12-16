@@ -32,6 +32,7 @@
 ## Updates
 | Version | What's new |
 |---|---|
+| **v10** | **👥 Friends:** add friends by their 6-letter friend code (the same code in every Ninebolt game, including Ashfall), see who's online and what they're playing, and tap **Join** to hop into their room, even if they're in a different Ninebolt game. (Boltrush doesn't have online races yet, so there's no chat here.) |
 | **v9** | **🎄 Christmas event (Dec 14 – Jan 2):** snow falls on every track, decorated Christmas trees with twinkling lights, presents and snowmen line the roads, and everyone gets a free **Candy Cane underglow** (red + green) that stays yours after Christmas |
 | **v8** | **New cosmetic: ✨ underglow**, a neon light under your car (Cyan, Hot pink, Lime, Red, Purple, White). **⏱ Playtime underglows** unlock free the longer you race: Fire (30 min), Deep ocean (2 h), Toxic (5 h), Gold (12 h); your time racing shows in the Garage and saves to your account. **8 new paints.** Coins per race reduced so cars and underglows take longer to earn |
 | **v7** | **☕ Support button:** a new link in the menu opens the Donate tab on the Ninebolt website. Donating is optional and never unlocks anything: the game stays 100% free |
