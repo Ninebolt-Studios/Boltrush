@@ -96,3 +96,9 @@
   .res div { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.04); font-weight: 700; }
   .res div.me { background: rgba(255,210,63,.16); color: var(--bolt); }
   .btns { display: grid; gap: 8px; }
+
+/* underglow shop */
+.glows { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.glow { padding: 8px 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.04); text-align: center; font-weight: 700; font-size: 13px; color: inherit; }
+.glow i { display: block; width: 46px; height: 10px; margin: 6px auto 8px; border-radius: 6px; border: 1px dashed rgba(255,255,255,.25); }
+.glow small { display: block; opacity: .65; font-size: 11px; } .glow.on { border-color: #ffd23f; background: rgba(255,210,63,.14); } .glow.playitem { border-style: dashed; }

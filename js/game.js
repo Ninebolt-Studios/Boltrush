@@ -8,7 +8,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
 
 /* ---------- save ---------- */
-const SAVE = Object.assign({ coins: 0, cars: ['volt'], car: 'volt', paint: 0, best: {}, bestLap: {}, wins: 0, track: 'neon', mode: 'race' }, JSON.parse(localStorage.getItem('boltrush') || '{}'));
+const SAVE = Object.assign({ coins: 0, cars: ['volt'], car: 'volt', paint: 0, glow: 'none', glows: ['none'], best: {}, bestLap: {}, wins: 0, track: 'neon', mode: 'race' }, JSON.parse(localStorage.getItem('boltrush') || '{}'));
 SAVE.set = Object.assign({ vol: 1, cam: 1, units: 'kmh', tsize: 1, sens: 1, mini: true }, SAVE.set || {});
 const save = () => { try { localStorage.setItem('boltrush', JSON.stringify(SAVE)); } catch (e) {} try { cloudSoon(); } catch (e) {} };
 
@@ -19,7 +19,11 @@ const CARS = {
   drift:   { n: 'Drift King', d: 'Slides forever, huge nitro', price: 1500, top: 57, acc: 25, grip: 5.5, turn: 2.5, drift: 1.6, w: 1.9, l: 4.3 },
   brute:   { n: 'Brute',      d: 'Highest top speed, heavy',  price: 2500, top: 64, acc: 22, grip: 7.0, turn: 2.0, drift: 1.0, w: 2.1, l: 4.6 },
 };
-const PAINTS = [0xffd23f, 0xff4f6d, 0x3ae0ff, 0x6aff7a, 0xb06aff, 0xff8a2a, 0xf2efe8, 0x22242c];
+const PAINTS = [0xffd23f, 0xff4f6d, 0x3ae0ff, 0x6aff7a, 0xb06aff, 0xff8a2a, 0xf2efe8, 0x22242c, 0x00b894, 0xd63031, 0x0984e3, 0xfd79a8, 0x6c5ce7, 0x8e5a3c, 0xb2bec3, 0x1e3a2a];
+// underglow: a neon light under your car. Bought with coins, or ⏱ earned free by playing (seconds)
+const GLOWS = { none: { n: 'None', c: 0, p: 0 }, cyan: { n: 'Cyan', c: 0x3ae0ff, p: 600 }, pink: { n: 'Hot pink', c: 0xff3ad0, p: 600 }, lime: { n: 'Lime', c: 0x9dff3a, p: 800 },
+  red: { n: 'Red', c: 0xff2a2a, p: 900 }, purple: { n: 'Purple', c: 0x8a5aff, p: 1200 }, white: { n: 'White', c: 0xf4f8ff, p: 1500 },
+  fire: { n: 'Fire', c: 0xff7a1a, play: 1800 }, ocean: { n: 'Deep ocean', c: 0x1a6aff, play: 7200 }, toxic: { n: 'Toxic', c: 0x3aff8a, play: 18000 }, gold: { n: 'Gold', c: 0xffc93c, play: 43200 } };
 const TRACKS = {
   neon:   { n: 'Neon Harbor', d: 'City at night', sky: 0x0a0c18, fog: 0x0e1022, ground: 0x15171f, light: 0.55, sun: 0.5, road: '#26283a', edge: 0x3ae0ff, scen: 'city',
             pts: [[0,0],[120,10],[200,60],[230,150],[180,230],[90,250],[30,200],[-20,140],[-110,170],[-200,120],[-210,30],[-150,-40],[-60,-30]] },
@@ -266,8 +270,10 @@ function scenery(T) {
 }
 
 /* ---------- cars ---------- */
-function makeCar(spec, paint) {
-  const g = new THREE.Group(), body = isTouch ? new THREE.MeshStandardMaterial({ color: col(paint), roughness: 0.28, metalness: 0.25, envMapIntensity: 1.1 }) : new THREE.MeshPhysicalMaterial({ color: col(paint), roughness: 0.3, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.2 }), dark = new THREE.MeshStandardMaterial({ color: col(0x15161c), roughness: 0.6 }), glass = new THREE.MeshStandardMaterial({ color: col(0x182030), roughness: 0.1, metalness: 0.8 });
+function makeCar(spec, paint, glow) {
+  const g = new THREE.Group(), gl = GLOWS[glow];
+  if (gl && gl.c) { for (const [sx, sz, y] of [[2.8, 1.9, 0.06], [1.6, 1.25, 0.065]]) { const u = new THREE.Mesh(new THREE.PlaneGeometry(spec.w * sx, spec.l * sz), new THREE.MeshBasicMaterial({ map: GLOW, color: gl.c, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending })); u.rotation.x = -Math.PI / 2; u.position.y = y; u.renderOrder = 2; g.add(u); } }
+  const body = isTouch ? new THREE.MeshStandardMaterial({ color: col(paint), roughness: 0.28, metalness: 0.25, envMapIntensity: 1.1 }) : new THREE.MeshPhysicalMaterial({ color: col(paint), roughness: 0.3, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.2 }), dark = new THREE.MeshStandardMaterial({ color: col(0x15161c), roughness: 0.6 }), glass = new THREE.MeshStandardMaterial({ color: col(0x182030), roughness: 0.1, metalness: 0.8 });
   const W = spec.w, L = spec.l;
   const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.55, L), body); b.position.y = 0.6; b.castShadow = true; g.add(b);
   const nose = new THREE.Mesh(new THREE.BoxGeometry(W * 0.96, 0.3, L * 0.3), body); nose.position.set(0, 0.42, L * 0.42); g.add(nose);
@@ -299,8 +305,8 @@ function makeCar(spec, paint) {
 let state = 'menu', R = null, menuT = 0;
 const input = { gas: 0, brake: 0, steer: 0, drift: false, nitro: false, keys: {} };
 function trackPoint(i, off) { const s = TR.S[((i % TR.N) + TR.N) % TR.N]; return { x: s.x - s.tz * off, y: s.y, z: s.z + s.tx * off, tx: s.tx, tz: s.tz }; }
-function newRacer(name, spec, paint, ai, slot) {
-  const v = makeCar(spec, paint); world.add(v.g); v.beams.visible = TR.id === 'neon';
+function newRacer(name, spec, paint, ai, slot, glow) {
+  const v = makeCar(spec, paint, glow); world.add(v.g); v.beams.visible = TR.id === 'neon';
   const row = Math.floor(slot / 2), off = (slot % 2 ? 3 : -3), sp = trackPoint(TR.N - 6 - row * 5, off);
   return { name, spec, ai, v, x: sp.x, y: sp.y, z: sp.z, yaw: Math.atan2(sp.tx, sp.tz), vx: 0, vz: 0, si: TR.N - 6 - row * 5, lap: 0, half: true, prog: 0, nitro: ai ? 0.5 : 0.3, boostT: 0, drifting: false, finished: false, time: 0,
     lane: off, laneT: 0, skill: ai ? 0.86 + Math.random() * 0.12 : 1, nitroCd: 3 + Math.random() * 5, lapStart: 0, bestLap: 0, wallT: 0,
@@ -309,7 +315,7 @@ function newRacer(name, spec, paint, ai, slot) {
 function startRace() {
   buildTrack(SAVE.track);
   const tut = SAVE.mode === 'tut';
-  const me = newRacer('You', CARS[SAVE.car], PAINTS[SAVE.paint], false, SAVE.mode === 'race' ? 7 : 0);
+  const me = newRacer('You', CARS[SAVE.car], PAINTS[SAVE.paint] ?? PAINTS[0], false, SAVE.mode === 'race' ? 7 : 0, SAVE.glow);
   const racers = [me];
   if (SAVE.mode === 'race') { const names = RIVALS.slice().sort(() => Math.random() - 0.5); const keys = Object.keys(CARS);
     for (let i = 0; i < 7; i++) racers.push(newRacer(names[i], CARS[keys[i % keys.length]], PAINTS[(i + 1 + SAVE.paint) % PAINTS.length], true, i)); }
@@ -561,7 +567,7 @@ function tutDone() {
 function finishRace() {
   const me = R.me, place = me.place, trial = SAVE.mode === 'trial';
   if (R.dScore > 0) { R.driftBank += Math.round(R.dScore); R.dScore = 0; }
-  const dc = Math.min(200, Math.floor(R.driftBank / 150)), earn = (trial ? 40 : [0, 300, 200, 150, 80, 60, 50, 40, 30][place] || 30) + dc; SAVE.coins += earn; if (!trial && place === 1) SAVE.wins++;
+  const dc = Math.min(200, Math.floor(R.driftBank / 150)), earn = (trial ? 20 : [0, 130, 85, 60, 35, 25, 20, 15, 10][place] || 10) + Math.floor(dc / 2); // tuned down: coins were too easy SAVE.coins += earn; if (!trial && place === 1) SAVE.wins++;
   const key = SAVE.track; const newBest = !SAVE.best[key] || me.time < SAVE.best[key]; if (newBest) SAVE.best[key] = me.time; if (me.bestLap && (!SAVE.bestLap[key] || me.bestLap < SAVE.bestLap[key])) SAVE.bestLap[key] = me.bestLap; SAVE.stats.races++; if (!SAVE.stats.tracks.split(',').includes(key)) SAVE.stats.tracks += (SAVE.stats.tracks ? ',' : '') + key; save(); META.check();
   $('big').textContent = trial ? 'FINISH' : placeOrdinal(place) + '!';
   setTimeout(() => {
@@ -630,6 +636,7 @@ function pollPad() {
 
 /* ---------- menu ---------- */
 function renderMenu() {
+  try { checkPlaytime(); } catch (e) {}
   if (window.__META) window.__META.renderDaily();
   $('mCoins').textContent = '◎ ' + SAVE.coins.toLocaleString(); $('tutCard').classList.toggle('hide', !!SAVE.tutDone);
   const tl = $('trackList'); tl.textContent = '';
@@ -645,10 +652,21 @@ function renderMenu() {
     cl.appendChild(b); }
   const pl = $('paintList'); pl.textContent = '';
   PAINTS.forEach((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw' + (SAVE.paint === i ? ' on' : ''); b.style.background = '#' + p.toString(16).padStart(6, '0'); b.setAttribute('aria-label', 'Paint ' + (i + 1)); b.onclick = () => { SAVE.paint = i; save(); renderMenu(); showGarageCar(); }; pl.appendChild(b); });
+  const gl = $('glowList'); gl.textContent = '';
+  for (const [k, g] of Object.entries(GLOWS)) { const own = SAVE.glows.includes(k), b = document.createElement('button'); b.type = 'button'; b.className = 'glow' + (SAVE.glow === k ? ' on' : '') + (g.play ? ' playitem' : '');
+    b.innerHTML = '<i></i><span></span><small></small>'; b.children[0].style.background = g.c ? '#' + g.c.toString(16).padStart(6, '0') : 'transparent'; if (g.c) b.children[0].style.boxShadow = '0 0 14px #' + g.c.toString(16).padStart(6, '0');
+    b.children[1].textContent = g.n; b.children[2].textContent = own ? (SAVE.glow === k ? 'Using' : 'Owned') : g.play ? '⏱ ' + fmtT(g.play - (SAVE.playT || 0)) + ' left' : '◎ ' + g.p.toLocaleString();
+    b.onclick = () => { if (!own && g.play) { toastMenu('⏱ Play ' + fmtT(g.play) + ' to unlock ' + g.n); return; } if (!own) { if (SAVE.coins < g.p) { toastMenu('Need ◎ ' + (g.p - SAVE.coins).toLocaleString() + ' more · win races to earn coins'); return; } SAVE.coins -= g.p; SAVE.glows.push(k); } SAVE.glow = k; save(); renderMenu(); showGarageCar(); };
+    gl.appendChild(b); }
+  $('playTime').textContent = '⏱ Time racing: ' + fmtT(SAVE.playT || 0) + ' · dashed underglows unlock free the longer you play';
 }
+/* ---------- playtime rewards: time spent racing, saved to your account ---------- */
+function fmtT(sec) { sec = Math.max(0, sec | 0); const h = sec / 3600 | 0, m = (sec % 3600) / 60 | 0; return h ? h + 'h' + (m ? ' ' + m + 'm' : '') : Math.max(1, m) + 'm'; }
+function checkPlaytime() { let got = null; for (const [k, g] of Object.entries(GLOWS)) if (g.play && (SAVE.playT || 0) >= g.play && !SAVE.glows.includes(k)) { SAVE.glows.push(k); got = g; } if (got) { save(); try { toastMenu('⏱ Playtime reward unlocked: ' + got.n + ' underglow!'); } catch (e) {} } }
+setInterval(() => { if (state === 'race' && R && !R.tut && !document.hidden) { SAVE.playT = (SAVE.playT || 0) + 5; checkPlaytime(); if (((SAVE.playT / 5) | 0) % 6 === 0) save(); } }, 5000);
 function toastMenu(t) { const b = $('raceBtn'), o = b.textContent; b.textContent = t; setTimeout(() => b.textContent = o, 1800); }
 let garageCar = null;
-function showGarageCar() { if (garageCar) world.remove(garageCar.g); if (!TR) return; garageCar = makeCar(CARS[SAVE.car], PAINTS[SAVE.paint]); const s = TR.S[0]; garageCar.g.position.set(s.x, s.y, s.z); garageCar.g.rotation.y = Math.atan2(s.tx, s.tz); world.add(garageCar.g); }
+function showGarageCar() { if (garageCar) world.remove(garageCar.g); if (!TR) return; garageCar = makeCar(CARS[SAVE.car], PAINTS[SAVE.paint] ?? PAINTS[0], SAVE.glow); const s = TR.S[0]; garageCar.g.position.set(s.x, s.y, s.z); garageCar.g.rotation.y = Math.atan2(s.tx, s.tz); world.add(garageCar.g); }
 function togglePause() { if (state === 'race') { state = 'paused'; $('pauseOv').classList.remove('hide'); engineVol(0); } else if (state === 'paused') { state = 'race'; $('pauseOv').classList.add('hide'); last = performance.now(); } }
 $('raceBtn').onclick = () => { audio(); startRace(); };
 $('tutGo').onclick = () => { audio(); SAVE.mode = 'tut'; save(); startRace(); };
@@ -681,11 +699,11 @@ function cloudInit() {
 function acUI() { const u = CLOUD.user; $('acOut').classList.toggle('hide', !!u); $('acInBox').classList.toggle('hide', !u);
   if (u) $('acWho').textContent = 'Signed in as ' + u.email + (SAVE.cloudAt ? ' · saved ' + new Date(SAVE.cloudAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''); }
 // combine two saves without ever losing anything: every car owned on either, best times, most coins and wins
-const PROG = ['coins', 'cars', 'best', 'bestLap', 'wins', 'tutDone', 'ach'];
+const PROG = ['coins', 'cars', 'best', 'bestLap', 'wins', 'tutDone', 'ach', 'glows', 'playT'];
 function mergeSave(a, b) {
   const m = { coins: Math.max(+a.coins || 0, +b.coins || 0), wins: Math.max(+a.wins || 0, +b.wins || 0), tutDone: !!(a.tutDone || b.tutDone), cars: [...new Set([...(a.cars || []), ...(b.cars || [])])].filter(k => CARS[k]), best: {}, bestLap: {} };
   for (const f of ['best', 'bestLap']) for (const o of [a[f] || {}, b[f] || {}]) for (const k in o) if (o[k] > 0 && (!m[f][k] || o[k] < m[f][k])) m[f][k] = o[k];
-  m.ach = Object.assign({}, b.ach || {}, a.ach || {});
+  m.ach = Object.assign({}, b.ach || {}, a.ach || {}); m.playT = Math.max(+a.playT || 0, +b.playT || 0); m.glows = [...new Set(['none', ...(a.glows || []), ...(b.glows || [])])].filter(k => GLOWS[k]);
   if (!m.cars.includes('volt')) m.cars.unshift('volt'); return m;
 }
 const progKey = o => JSON.stringify(PROG.map(k => o[k]));
