@@ -23,7 +23,9 @@ const PAINTS = [0xffd23f, 0xff4f6d, 0x3ae0ff, 0x6aff7a, 0xb06aff, 0xff8a2a, 0xf2
 // underglow: a neon light under your car. Bought with coins, or ⏱ earned free by playing (seconds)
 const GLOWS = { none: { n: 'None', c: 0, p: 0 }, cyan: { n: 'Cyan', c: 0x3ae0ff, p: 600 }, pink: { n: 'Hot pink', c: 0xff3ad0, p: 600 }, lime: { n: 'Lime', c: 0x9dff3a, p: 800 },
   red: { n: 'Red', c: 0xff2a2a, p: 900 }, purple: { n: 'Purple', c: 0x8a5aff, p: 1200 }, white: { n: 'White', c: 0xf4f8ff, p: 1500 },
-  fire: { n: 'Fire', c: 0xff7a1a, play: 1800 }, ocean: { n: 'Deep ocean', c: 0x1a6aff, play: 7200 }, toxic: { n: 'Toxic', c: 0x3aff8a, play: 18000 }, gold: { n: 'Gold', c: 0xffc93c, play: 43200 } };
+  fire: { n: 'Fire', c: 0xff7a1a, play: 1800 }, ocean: { n: 'Deep ocean', c: 0x1a6aff, play: 7200 }, toxic: { n: 'Toxic', c: 0x3aff8a, play: 18000 }, gold: { n: 'Gold', c: 0xffc93c, play: 43200 },
+  // 🎄 free during the Christmas event, yours to keep
+  xmas: { n: 'Candy Cane 🎄', c: 0xff2a3a, c2: 0x3aff6a, xmas: true } };
 const TRACKS = {
   neon:   { n: 'Neon Harbor', d: 'City at night', sky: 0x0a0c18, fog: 0x0e1022, ground: 0x15171f, light: 0.55, sun: 0.5, road: '#26283a', edge: 0x3ae0ff, scen: 'city',
             pts: [[0,0],[120,10],[200,60],[230,150],[180,230],[90,250],[30,200],[-20,140],[-110,170],[-200,120],[-210,30],[-150,-40],[-60,-30]] },
@@ -85,6 +87,51 @@ function canvasTex(w, h, fn) { const c = document.createElement('canvas'); c.wid
 
 /* ---------- track ---------- */
 const world = new THREE.Group(); scene.add(world);
+/* ---------- 🎄 Christmas event (Dec 14 – Jan 2, Central time): falling snow, decorated trees with presents, and a free holiday item that stays yours ---------- */
+const XMAS = (() => { try { const q = new URLSearchParams(location.search).get('xmas'); if (q) return q === '1'; } catch (e) {} const d = new Date(Date.now() - 6 * 3600e3), m = d.getUTCMonth(), day = d.getUTCDate(); return (m === 11 && day >= 14) || (m === 0 && day <= 2); })();
+const XM = (() => {
+  const lit = [0xff3a4a, 0x3aff6a, 0xffd23f, 0x3ac8ff].map(c => new THREE.MeshBasicMaterial({ color: c })), base = lit.map(m => m.color.clone());
+  const green = new THREE.MeshStandardMaterial({ color: 0x1e6a34, roughness: 0.85 }), trunk = new THREE.MeshStandardMaterial({ color: 0x5a3a20, roughness: 0.9 }), star = new THREE.MeshBasicMaterial({ color: 0xffe36a });
+  const gift = [0xd02a2a, 0x2a8a3a, 0x3a6ad0, 0xf4f1e8, 0xb06aff].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 })), ribbon = new THREE.MeshStandardMaterial({ color: 0xffc93c, roughness: 0.4, metalness: 0.4 });
+  const snowM = new THREE.MeshStandardMaterial({ color: 0xf6f9ff, roughness: 0.8 }), coal = new THREE.MeshStandardMaterial({ color: 0x15161c }), carrot = new THREE.MeshStandardMaterial({ color: 0xff7a1a });
+  const G = { cone: new THREE.ConeGeometry(1, 1, 9), cyl: new THREE.CylinderGeometry(1, 1, 1, 8), orb: new THREE.SphereGeometry(1, 8, 6), ball: new THREE.SphereGeometry(1, 14, 10), box: new THREE.BoxGeometry(1, 1, 1), star: new THREE.OctahedronGeometry(1, 0) };
+  const add = (g, geo, m, x, y, z, sx, sy, sz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy === undefined ? sx : sy, sz === undefined ? sx : sz); g.add(o); return o; };
+  // a decorated tree with lights, a star and presents; s = scale (1 is about 6 units tall)
+  function tree(s = 1, gifts = true) {
+    const g = new THREE.Group(); add(g, G.cyl, trunk, 0, 0.4 * s, 0, 0.25 * s, 0.8 * s, 0.25 * s);
+    for (let k = 0; k < 3; k++) { const r = (1.5 - k * 0.38) * s, h = 1.7 * s, y = (0.8 + k * 0.95) * s; add(g, G.cone, green, 0, y + h / 2, 0, r, h, r).castShadow = true;
+      const n = 8 - k * 2; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + k; add(g, G.orb, lit[(i + k) % 4], Math.cos(a) * r * 0.72, y + h * 0.28, Math.sin(a) * r * 0.72, 0.1 * s); } }
+    add(g, G.star, star, 0, 4.4 * s, 0, 0.26 * s, 0.34 * s, 0.12 * s).userData.spin = 1;
+    if (gifts) for (let i = 0; i < 3; i++) { const w = (0.42 + (i % 2) * 0.2) * s, a = i * 2.1 + 0.5, b = new THREE.Group(); add(b, G.box, gift[(i * 2 + (s * 10 | 0)) % gift.length], 0, 0, 0, w);
+      add(b, G.box, ribbon, 0, 0, 0, w * 1.03, w * 1.03, w * 0.18); add(b, G.box, ribbon, 0, 0, 0, w * 0.18, w * 1.03, w * 1.03); b.position.set(Math.cos(a) * 1.55 * s, w / 2, Math.sin(a) * 1.55 * s); b.rotation.y = a; g.add(b); }
+    return g;
+  }
+  function snowman(s = 1) {
+    const g = new THREE.Group(); add(g, G.ball, snowM, 0, 0.6 * s, 0, 0.6 * s).castShadow = true; add(g, G.ball, snowM, 0, 1.45 * s, 0, 0.42 * s); add(g, G.ball, snowM, 0, 2.1 * s, 0, 0.3 * s);
+    for (const x of [-0.1, 0.1]) add(g, G.orb, coal, x * s, 2.18 * s, 0.26 * s, 0.04 * s); const n = add(g, G.cone, carrot, 0, 2.1 * s, 0.38 * s, 0.05 * s, 0.24 * s, 0.05 * s); n.rotation.x = Math.PI / 2;
+    add(g, G.cyl, coal, 0, 2.42 * s, 0, 0.2 * s, 0.26 * s, 0.2 * s); add(g, G.cyl, coal, 0, 2.3 * s, 0, 0.32 * s, 0.03 * s, 0.32 * s); add(g, G.cyl, lit[0], 0, 1.78 * s, 0, 0.3 * s, 0.07 * s, 0.3 * s);
+    return g;
+  }
+  // a present on its own (s = size)
+  function present(s = 1, i = 0) { const b = new THREE.Group(); add(b, G.box, gift[i % gift.length], 0, s / 2, 0, s); add(b, G.box, ribbon, 0, s / 2, 0, s * 1.03, s * 1.03, s * 0.18); add(b, G.box, ribbon, 0, s / 2, 0, s * 0.18, s * 1.03, s * 1.03); return b; }
+  // falling snow that wraps around the camera (in world space, so it doesn't move with you)
+  let snow = null;
+  function addSnow(range = 45, n = 1400, size = 0.3) {
+    if (snow || typeof GLOW === 'undefined') return; const p = new Float32Array(n * 3); for (let i = 0; i < n; i++) { p[i * 3] = (Math.random() * 2 - 1) * range; p[i * 3 + 1] = Math.random() * range; p[i * 3 + 2] = (Math.random() * 2 - 1) * range; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    snow = new THREE.Points(geo, new THREE.PointsMaterial({ size, map: GLOW, transparent: true, depthWrite: false, color: 0xffffff, opacity: 0.9 })); snow.frustumCulled = false; snow.userData.r = range; scene.add(snow);
+  }
+  let t = 0;
+  function tick(dt, cam) {
+    t += dt; lit.forEach((m, i) => m.color.copy(base[i]).multiplyScalar(0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2.6 + i * 1.7))));
+    if (!snow || !cam) return; const a = snow.geometry.attributes.position.array, r = snow.userData.r, cx = cam.position.x, cy = cam.position.y, cz = cam.position.z, r2 = r * 2;
+    for (let i = 0; i < a.length; i += 3) { a[i + 1] -= dt * (1.6 + (i % 7) * 0.25); a[i] += Math.sin(t * 0.8 + i) * dt * 0.5;
+      if (a[i + 1] < cy - r * 0.5) a[i + 1] += r; else if (a[i + 1] > cy + r * 0.5) a[i + 1] -= r;
+      if (a[i] < cx - r) a[i] += r2; else if (a[i] > cx + r) a[i] -= r2; if (a[i + 2] < cz - r) a[i + 2] += r2; else if (a[i + 2] > cz + r) a[i + 2] -= r2; }
+    snow.geometry.attributes.position.needsUpdate = true;
+  }
+  return { tree, snowman, present, addSnow, tick, lit };
+})();
 /* ---------- FX: particles + skid marks ---------- */
 function makePool(n, color, size, grav, drag) {
   const geo = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), ca = new Float32Array(n * 3), vel = new Float32Array(n * 3), life = new Float32Array(n), max = new Float32Array(n), c = new THREE.Color(color);
@@ -232,6 +279,7 @@ function buildTrack(id) {
     for (const sx of [-15, 15]) { const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 7.5, 0.4), poleM); c2.position.set(sx, 3.75, -5.5); gs.add(c2); }
     gs.rotation.y = Math.atan2(-S[q.i].tz, S[q.i].tx); gs.position.set(q.x, q.y, q.z); world.add(gs); }
   TR = { S, N, len, pads, id, boxes, ramps, props, addPad, addBoxRow, addRamp, water };
+  if (XMAS) for (let i = 0, k = 0; i < N; i += 24, k++) { const s = S[i], side = k % 2 ? 1 : -1, off = HALFW + 9 + (k % 3) * 3, x = s.x - s.tz * side * off, z = s.z + s.tx * side * off; if (nearDist(x, z) < HALFW + 6) continue; const o = k % 5 === 4 ? XM.snowman(1.4) : XM.tree(1.2 + (k % 3) * 0.3); o.position.set(x, 0, z); o.rotation.y = k; world.add(o); }
   scenery(T); for (const p of TR.props) p.m.userData.keep = true; for (const b of TR.boxes) b.m.userData.keep = true; mergeStatic(world); try { tuneBloom(); } catch (e) {}
 }
 function nearDist(x, z) { let best = 1e9; for (let i = 0; i < TR.N; i += 4) { const s = TR.S[i], d = (s.x - x) ** 2 + (s.z - z) ** 2; if (d < best) best = d; } return Math.sqrt(best); }
@@ -272,7 +320,7 @@ function scenery(T) {
 /* ---------- cars ---------- */
 function makeCar(spec, paint, glow) {
   const g = new THREE.Group(), gl = GLOWS[glow];
-  if (gl && gl.c) { for (const [sx, sz, y] of [[2.8, 1.9, 0.06], [1.6, 1.25, 0.065]]) { const u = new THREE.Mesh(new THREE.PlaneGeometry(spec.w * sx, spec.l * sz), new THREE.MeshBasicMaterial({ map: GLOW, color: gl.c, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending })); u.rotation.x = -Math.PI / 2; u.position.y = y; u.renderOrder = 2; g.add(u); } }
+  if (gl && gl.c) { for (const [sx, sz, y, ci] of [[2.8, 1.9, 0.06, 0], [1.6, 1.25, 0.065, 1]]) { const u = new THREE.Mesh(new THREE.PlaneGeometry(spec.w * sx, spec.l * sz), new THREE.MeshBasicMaterial({ map: GLOW, color: ci && gl.c2 ? gl.c2 : gl.c, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending })); u.rotation.x = -Math.PI / 2; u.position.y = y; u.renderOrder = 2; g.add(u); } }
   const body = isTouch ? new THREE.MeshStandardMaterial({ color: col(paint), roughness: 0.28, metalness: 0.25, envMapIntensity: 1.1 }) : new THREE.MeshPhysicalMaterial({ color: col(paint), roughness: 0.3, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.2 }), dark = new THREE.MeshStandardMaterial({ color: col(0x15161c), roughness: 0.6 }), glass = new THREE.MeshStandardMaterial({ color: col(0x182030), roughness: 0.1, metalness: 0.8 });
   const W = spec.w, L = spec.l;
   const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.55, L), body); b.position.y = 0.6; b.castShadow = true; g.add(b);
@@ -465,6 +513,7 @@ function loop() {
   const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
   pollPad();
   if (state === 'race' && R) stepRace(dt);
+  if (XMAS) XM.tick(dt, camera);
   else if (state === 'menu' && TR) { menuT += dt * 0.05; const i = Math.floor((menuT % 1) * TR.N), s = TR.S[i]; camera.position.set(s.x - s.tx * 18 + s.tz * 10, s.y + 9, s.z - s.tz * 18 - s.tx * 10); camera.lookAt(s.x, s.y + 1, s.z); }
   renderFrame(dt);
 }
@@ -655,14 +704,14 @@ function renderMenu() {
   const gl = $('glowList'); gl.textContent = '';
   for (const [k, g] of Object.entries(GLOWS)) { const own = SAVE.glows.includes(k), b = document.createElement('button'); b.type = 'button'; b.className = 'glow' + (SAVE.glow === k ? ' on' : '') + (g.play ? ' playitem' : '');
     b.innerHTML = '<i></i><span></span><small></small>'; b.children[0].style.background = g.c ? '#' + g.c.toString(16).padStart(6, '0') : 'transparent'; if (g.c) b.children[0].style.boxShadow = '0 0 14px #' + g.c.toString(16).padStart(6, '0');
-    b.children[1].textContent = g.n; b.children[2].textContent = own ? (SAVE.glow === k ? 'Using' : 'Owned') : g.play ? '⏱ ' + fmtT(g.play - (SAVE.playT || 0)) + ' left' : '◎ ' + g.p.toLocaleString();
-    b.onclick = () => { if (!own && g.play) { toastMenu('⏱ Play ' + fmtT(g.play) + ' to unlock ' + g.n); return; } if (!own) { if (SAVE.coins < g.p) { toastMenu('Need ◎ ' + (g.p - SAVE.coins).toLocaleString() + ' more · win races to earn coins'); return; } SAVE.coins -= g.p; SAVE.glows.push(k); } SAVE.glow = k; save(); renderMenu(); showGarageCar(); };
+    b.children[1].textContent = g.n; b.children[2].textContent = own ? (SAVE.glow === k ? 'Using' : 'Owned') : g.xmas ? '🎄 Christmas only' : g.play ? '⏱ ' + fmtT(g.play - (SAVE.playT || 0)) + ' left' : '◎ ' + g.p.toLocaleString();
+    b.onclick = () => { if (!own && g.xmas) { toastMenu('🎄 Free during the Christmas event (Dec 14 – Jan 2)'); return; } if (!own && g.play) { toastMenu('⏱ Play ' + fmtT(g.play) + ' to unlock ' + g.n); return; } if (!own) { if (SAVE.coins < g.p) { toastMenu('Need ◎ ' + (g.p - SAVE.coins).toLocaleString() + ' more · win races to earn coins'); return; } SAVE.coins -= g.p; SAVE.glows.push(k); } SAVE.glow = k; save(); renderMenu(); showGarageCar(); };
     gl.appendChild(b); }
   $('playTime').textContent = '⏱ Time racing: ' + fmtT(SAVE.playT || 0) + ' · dashed underglows unlock free the longer you play';
 }
 /* ---------- playtime rewards: time spent racing, saved to your account ---------- */
 function fmtT(sec) { sec = Math.max(0, sec | 0); const h = sec / 3600 | 0, m = (sec % 3600) / 60 | 0; return h ? h + 'h' + (m ? ' ' + m + 'm' : '') : Math.max(1, m) + 'm'; }
-function checkPlaytime() { let got = null; for (const [k, g] of Object.entries(GLOWS)) if (g.play && (SAVE.playT || 0) >= g.play && !SAVE.glows.includes(k)) { SAVE.glows.push(k); got = g; } if (got) { save(); try { toastMenu('⏱ Playtime reward unlocked: ' + got.n + ' underglow!'); } catch (e) {} } }
+function checkPlaytime() { if (XMAS && !SAVE.glows.includes('xmas')) { SAVE.glows.push('xmas'); save(); setTimeout(() => { try { toastMenu('🎄 Merry Christmas! Free Candy Cane underglow'); } catch (e) {} }, 400); } let got = null; for (const [k, g] of Object.entries(GLOWS)) if (g.play && (SAVE.playT || 0) >= g.play && !SAVE.glows.includes(k)) { SAVE.glows.push(k); got = g; } if (got) { save(); try { toastMenu('⏱ Playtime reward unlocked: ' + got.n + ' underglow!'); } catch (e) {} } }
 setInterval(() => { if (state === 'race' && R && !R.tut && !document.hidden) { SAVE.playT = (SAVE.playT || 0) + 5; checkPlaytime(); if (((SAVE.playT / 5) | 0) % 6 === 0) save(); } }, 5000);
 function toastMenu(t) { const b = $('raceBtn'), o = b.textContent; b.textContent = t; setTimeout(() => b.textContent = o, 1800); }
 let garageCar = null;
@@ -926,6 +975,6 @@ renderMenu();
 // let the Ninebolt splash paint first, then build the world behind it
 setTimeout(() => { window.__nbBusy = () => state === 'race' || state === 'paused';
 try { if (sessionStorage.getItem('br-upd')) { sessionStorage.removeItem('br-upd'); setTimeout(() => { try { toastMenu('✨ Updated to the newest version!'); } catch (e) {} }, 2600); } } catch (e) {}
-buildTrack(SAVE.track); showGarageCar(); renderMenu(); loop(); requestAnimationFrame(() => requestAnimationFrame(() => { try { window.__splashReady && window.__splashReady(); } catch (e) {} })); }, 80);
+if (XMAS) XM.addSnow(60, isTouch ? 1200 : 2200, 0.6); buildTrack(SAVE.track); showGarageCar(); renderMenu(); loop(); requestAnimationFrame(() => requestAnimationFrame(() => { try { window.__splashReady && window.__splashReady(); } catch (e) {} })); }, 80);
 window.__br = { get R() { return R; }, get state() { return state; }, input, SAVE, startRace, get TR() { return TR; }, stepRace: dt => stepRace(dt), aiControl: (c, dt) => aiControl(c, dt), useItem: c => useItem(c), giveItem: c => giveItem(c), spinOut: (c, d) => spinOut(c, d), TUT };
 })();
