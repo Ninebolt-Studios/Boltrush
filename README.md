@@ -32,6 +32,7 @@
 ## Updates
 | Version | What's new |
 |---|---|
+| **v12** | **New track: 🌴 Jungle Ruins.** A hilly rainforest circuit past crumbling stone pillars and mossy arches, with an ancient temple glowing in the distance. Race it solo, in Time Trial, or online |
 | **v11** | **🌐 Online races!** Host a room and share the 4-letter code, or join a friend's. Up to **8 racers**, and the host picks the track and can fill empty spots with rivals. ⚡ Shocks hit real players, there's **💬 quick chat** in the room and during the race, and friends get a **Join** button when you're hosting. **Fix:** races were paying no coins and not counting wins since v8. Coins and wins count again |
 | **v10** | **👥 Friends:** add friends by their 6-letter friend code (the same code in every Ninebolt game, including Ashfall), see who's online and what they're playing, and tap **Join** to hop into their room, even if they're in a different Ninebolt game. (Boltrush doesn't have online races yet, so there's no chat here.) |
 | **v9** | **🎄 Christmas event (Dec 14 – Jan 2):** snow falls on every track, decorated Christmas trees with twinkling lights, presents and snowmen line the roads, and everyone gets a free **Candy Cane underglow** (red + green) that stays yours after Christmas |

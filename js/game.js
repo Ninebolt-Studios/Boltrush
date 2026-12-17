@@ -35,6 +35,8 @@ const TRACKS = {
             pts: [[0,0],[130,-20],[230,10],[250,100],[180,150],[210,230],[110,270],[10,225],[-80,250],[-170,190],[-150,100],[-225,40],[-175,-50],[-75,-45]] },
   frost:  { n: 'Frost Peak', d: 'Snowy mountain pass', sky: 0xbcd0e6, fog: 0xd6e2ee, ground: 0xe8eef4, light: 1.0, sun: 1.3, road: '#3a3e46', edge: 0xff4f6d, scen: 'snow', hills: true,
             pts: [[0,0],[110,20],[190,-30],[260,20],[250,120],[170,170],[120,110],[40,150],[-40,220],[-140,190],[-150,100],[-90,60],[-170,-10],[-120,-80],[-30,-60]] },
+  jungle: { n: 'Jungle Ruins', d: 'Ancient temple in the rainforest', sky: 0x7fc4a8, fog: 0x9fd0b0, ground: 0x3e6a32, light: 0.95, sun: 1.25, road: '#4a4438', edge: 0x6aff7a, scen: 'jungle', hills: true,
+            pts: [[0,0],[110,-25],[210,0],[270,80],[240,170],[160,190],[110,260],[20,280],[-70,240],[-120,160],[-210,150],[-250,70],[-200,-10],[-100,-30]] },
 };
 const MODES = { race: { n: 'Race', d: '7 rivals · 3 laps' }, trial: { n: 'Time Trial', d: 'Solo · race your 👻 ghost' }, tut: { n: 'Tutorial', d: 'Learn the moves · ◎ 250' } };
 const RIVALS = ['Blaze', 'Nova', 'Jinx', 'Rook', 'Vex', 'Kira', 'Dash', 'Moss', 'Echo', 'Zed'];
@@ -296,6 +298,20 @@ function scenery(T) {
     place(80, 32, 170, (x, z, r) => { const h = 6 + r() * 40, m = new THREE.Mesh(new THREE.CylinderGeometry(3 + r() * 8, 6 + r() * 12, h, 7), rock); m.position.y = h / 2; m.rotation.y = r() * 6; m.castShadow = true; return m; });
     const cac = new THREE.MeshStandardMaterial({ color: col(0x3f7a3a), roughness: 0.9 });
     place(60, 12, 50, (x, z, r) => { const g = new THREE.Group(), h = 2 + r() * 3; const t = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, h, 8), cac); t.position.y = h / 2; g.add(t); const a = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.4, 8), cac); a.position.set(0.6, h * 0.6, 0); g.add(a); return g; });
+  } else if (T.scen === 'jungle') { // 🌴 Jungle Ruins: palms, crumbling stone pillars and arches, mossy boulders, a temple far off
+    const trunkM = new THREE.MeshStandardMaterial({ color: col(0x6a4a2a), roughness: 0.9 }), leafM = new THREE.MeshStandardMaterial({ color: col(0x2f8a3a), roughness: 0.8, side: THREE.DoubleSide, flatShading: true });
+    const stoneM = new THREE.MeshStandardMaterial({ color: col(0x8a8676), roughness: 1, flatShading: true }), mossM = new THREE.MeshStandardMaterial({ color: col(0x4a7a3a), roughness: 1, flatShading: true });
+    const leafG = new THREE.ConeGeometry(0.9, 4.2, 4, 1, true); leafG.translate(0, 2.1, 0); leafG.rotateX(Math.PI / 2);
+    place(150, 12, 110, (x, z, r) => { const g = new THREE.Group(), h = 7 + r() * 7, lean = (r() - 0.5) * 0.35, t = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, h, 7), trunkM); t.position.y = h / 2; t.rotation.z = lean; t.castShadow = true; g.add(t);
+      const top = new THREE.Group(); top.position.set(-Math.sin(lean) * h, h, 0); for (let k = 0; k < 7; k++) { const l = new THREE.Mesh(leafG, leafM); l.rotation.y = k / 7 * Math.PI * 2; l.rotation.x = 0.45; l.scale.setScalar(0.9 + r() * 0.4); top.add(l); } g.add(top); g.rotation.y = r() * 6; return g; });
+    place(26, 13, 40, (x, z, r) => { const g = new THREE.Group(), h = 4 + r() * 6; const c = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1, h, 8), stoneM); c.position.y = h / 2; c.castShadow = true; g.add(c);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.6, 2.4), stoneM); cap.position.y = h + 0.3; g.add(cap); const ms = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.25, 2.45), mossM); ms.position.y = h + 0.7; g.add(ms); g.rotation.set((r() - 0.5) * 0.25, r() * 6, (r() - 0.5) * 0.25); return g; });
+    place(10, 20, 70, (x, z, r) => { const g = new THREE.Group(); for (const sx of [-3.5, 3.5]) { const p = new THREE.Mesh(new THREE.BoxGeometry(1.6, 7, 1.6), stoneM); p.position.set(sx, 3.5, 0); p.castShadow = true; g.add(p); }
+      const lin = new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.4, 2), stoneM); lin.position.y = 7.6; g.add(lin); const ms = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.3, 2.1), mossM); ms.position.y = 8.4; g.add(ms); g.rotation.y = r() * 6; return g; });
+    place(50, 16, 140, (x, z, r) => { const s = 2 + r() * 5, m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), r() < 0.5 ? mossM : stoneM); m.position.y = s * 0.5; m.rotation.set(r() * 3, r() * 3, r() * 3); m.castShadow = true; return m; });
+    { const tp = new THREE.Group(); for (let k = 0; k < 6; k++) { const w = 70 - k * 11, st = new THREE.Mesh(new THREE.BoxGeometry(w, 8, w), k % 2 ? mossM : stoneM); st.position.y = 4 + k * 8; tp.add(st); }
+      const shrine = new THREE.Mesh(new THREE.BoxGeometry(10, 9, 10), stoneM); shrine.position.y = 52; tp.add(shrine); const fire = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffb040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); fire.scale.set(18, 18, 1); fire.position.y = 62; tp.add(fire);
+      tp.position.set(-40, 0, 640); world.add(tp); }
   } else if (T.scen === 'docks') {
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000, 1200), new THREE.MeshStandardMaterial({ color: col(0x2a6f9a), roughness: 0.2, metalness: 0.3 })); sea.rotation.x = -Math.PI / 2; sea.position.set(0, -0.02, 1050); world.add(sea);
     const cols = [0xd8343c, 0x2a7fd8, 0xf0a020, 0x3aa860, 0x8a4ad8, 0xe0e4ea].map(c => new THREE.MeshStandardMaterial({ color: col(c), roughness: 0.6, metalness: 0.2 }));
