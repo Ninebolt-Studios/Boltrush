@@ -39,7 +39,7 @@ const TRACKS = {
   jungle: { n: 'Jungle Ruins', d: 'Ancient temple in the rainforest', sky: 0x7fc4a8, fog: 0x9fd0b0, ground: 0x3e6a32, light: 0.95, sun: 1.25, road: '#4a4438', edge: 0x6aff7a, scen: 'jungle', hills: true,
             pts: [[0,0],[110,-25],[210,0],[270,80],[240,170],[160,190],[110,260],[20,280],[-70,240],[-120,160],[-210,150],[-250,70],[-200,-10],[-100,-30]] },
 };
-const MODES = { race: { n: 'Race', d: '7 rivals · 3 laps' }, trial: { n: 'Time Trial', d: 'Solo · race your 👻 ghost' }, tut: { n: 'Tutorial', d: 'Learn the moves · ◎ 250' } };
+const MODES = { race: { n: 'Race', d: '7 rivals · 3 laps' }, elim: { n: 'Elimination', d: 'Last place is out every 20s' }, trial: { n: 'Time Trial', d: 'Solo · race your 👻 ghost' }, tut: { n: 'Tutorial', d: 'Learn the moves · ◎ 250' } };
 const RIVALS = ['Blaze', 'Nova', 'Jinx', 'Rook', 'Vex', 'Kira', 'Dash', 'Moss', 'Echo', 'Zed'];
 const LAPS = 3, HALFW = 7.5;
 
@@ -426,10 +426,10 @@ function startRace(net) {
     for (const m of net.roster || []) { const mine = m.pid === NET.myPid, c = newRacer(mine ? 'You' : String(m.name || 'Racer').slice(0, 14), CARS[m.car] || CARS.volt, PAINTS[m.paint | 0] ?? PAINTS[0], false, clamp(m.slot | 0, 0, 7), mine ? SAVE.glow : (GLOWS[m.glow] ? m.glow : 'none')); if (mine) me = c; else c.net = m.pid; racers.push(c); }
     for (const b of net.bots || []) { const host = NET.role === 'host', c = newRacer(String(b.name || 'Rival').slice(0, 14), CARS[b.car] || CARS.volt, PAINTS[b.paint | 0] ?? PAINTS[0], host, clamp(b.slot | 0, 0, 7)); if (host) c.bid = b.pid; else c.net = b.pid; racers.push(c); }
     if (!me) { me = newRacer('You', CARS[SAVE.car], PAINTS[SAVE.paint] ?? PAINTS[0], false, 0, SAVE.glow); racers.unshift(me); }
-  } else { me = newRacer('You', CARS[SAVE.car], PAINTS[SAVE.paint] ?? PAINTS[0], false, SAVE.mode === 'race' ? 7 : 0, SAVE.glow); racers.push(me); }
-  if (!net && SAVE.mode === 'race') { const names = RIVALS.slice().sort(() => Math.random() - 0.5); const keys = Object.keys(CARS);
+  } else { me = newRacer('You', CARS[SAVE.car], PAINTS[SAVE.paint] ?? PAINTS[0], false, SAVE.mode === 'race' || SAVE.mode === 'elim' ? 7 : 0, SAVE.glow); racers.push(me); }
+  if (!net && (SAVE.mode === 'race' || SAVE.mode === 'elim')) { const names = RIVALS.slice().sort(() => Math.random() - 0.5); const keys = Object.keys(CARS);
     for (let i = 0; i < 7; i++) racers.push(newRacer(names[i], CARS[keys[i % keys.length]], PAINTS[(i + 1 + SAVE.paint) % PAINTS.length], true, i)); }
-  R = { online: !!net, racers, me, t: tut ? -2.5 : -3.5, done: false, fin: 0, dScore: 0, dMul: 1, dT: 0, dIdle: 0, driftBank: 0, dShowT: 0, smash: 0, tut: tut ? { i: 0, p: 0, started: false } : null };
+  R = { online: !!net, racers, me, t: tut ? -2.5 : -3.5, done: false, fin: 0, dScore: 0, dMul: 1, dT: 0, dIdle: 0, driftBank: 0, dShowT: 0, smash: 0, tut: tut ? { i: 0, p: 0, started: false } : null, elim: !net && SAVE.mode === 'elim' ? { t: 20, warn: false } : null };
   clearFx(); setupGhost(); $('tutBox').classList.toggle('hide', !tut); $('hItem').classList.add('hide'); $('drift').textContent = ''; $('hLap').style.visibility = tut ? 'hidden' : ''; $('big').textContent = '';
   state = 'race'; $('menu').classList.add('hide'); $('hud').classList.remove('hide'); if (isTouch) $('touch').classList.remove('hide');
   $('resOv').classList.add('hide'); $('pauseOv').classList.add('hide');
@@ -553,7 +553,7 @@ function aiControl(c, dt) {
 const circ = c => { const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), o = c.spec.l * 0.26, r = c.spec.w * 0.6; return [[c.x + fx * o, c.z + fz * o, r], [c.x - fx * o, c.z - fz * o, r]]; };
 function collideCars() { const rs = R.racers;
   for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b = rs[j];
-    if ((b.x - a.x) ** 2 + (b.z - a.z) ** 2 > 40 || Math.abs(a.y - b.y) > 1.3) continue;
+    if (a.out || b.out || (b.x - a.x) ** 2 + (b.z - a.z) ** 2 > 40 || Math.abs(a.y - b.y) > 1.3) continue;
     let best = null; for (const A of circ(a)) for (const B of circ(b)) { const dx = B[0] - A[0], dz = B[1] - A[1], d = Math.hypot(dx, dz), m = A[2] + B[2]; if (d > 0 && d < m && (!best || m - d > best.p)) best = { p: m - d, nx: dx / d, nz: dz / d, px: (A[0] + B[0]) / 2, pz: (A[1] + B[1]) / 2 }; }
     if (!best) continue; const { p, nx, nz } = best;
     a.x -= nx * p / 2; a.z -= nz * p / 2; b.x += nx * p / 2; b.z += nz * p / 2;
@@ -597,11 +597,12 @@ function stepRace(dt) {
     if (c.ai && racing) aiItem(c, dt);
     let ctl = { steer: 0, gas: 0, brake: 0, drift: false, nitro: false };
     if (racing && !c.finished) ctl = c.ai ? aiControl(c, dt) : { steer: input.steer, gas: input.gas, brake: input.brake, drift: input.drift, nitro: input.nitro };
-    if (c.finished) ctl = c.ai ? Object.assign(aiControl(c, dt), { gas: 0.5, nitro: false }) : { steer: 0, gas: 0, brake: 0.2, drift: false, nitro: false };
+    if (c.out) ctl = NOCTL; else if (c.finished) ctl = c.ai ? Object.assign(aiControl(c, dt), { gas: 0.5, nitro: false }) : { steer: 0, gas: 0, brake: 0.2, drift: false, nitro: false };
     const vf = stepCar(c, dt, ctl);
-    if (!R.tut && !c.finished && c.lap > LAPS) { c.finished = true; c.time = R.t; R.fin++; c.place = R.fin; if (c === me) finishRace(); }
+    if (!R.tut && !R.elim && !c.finished && c.lap > LAPS) { c.finished = true; c.time = R.t; R.fin++; c.place = R.fin; if (c === me) finishRace(); }
     if (c === me) R.meVf = vf;
   }
+  if (R.elim && racing) stepElim(dt);
   collideCars(); if (R.online && NET.role !== 'off') netTick(dt);
   stepWorldBits(dt); stepGhost(dt);
   // drift score combo
@@ -621,7 +622,8 @@ function stepRace(dt) {
   const order = R.racers.slice().sort((a, b) => (b.finished - a.finished) || (a.finished && b.finished ? a.place - b.place : b.prog - a.prog));
   const pos = order.indexOf(me) + 1;
   $('hPos').innerHTML = R.tut ? '🎓' : (SAVE.mode === 'trial' ? '⏱' : placeOrdinal(pos)) + (SAVE.mode === 'trial' ? '' : '<small>/' + R.racers.length + '</small>');
-  $('lapN').textContent = clamp(me.lap, 1, LAPS); $('lapT').textContent = fmt(Math.max(0, R.t)) + (me.bestLap ? ' · best ' + fmt(me.bestLap) : '');
+  if (R.elim) { $('lapN').textContent = Math.max(1, me.lap); $('lapT').textContent = '💥 next out in ' + Math.ceil(Math.max(0, R.elim.t)) + 's · ' + R.racers.filter(c => !c.out).length + ' left'; }
+  else { $('lapN').textContent = clamp(me.lap, 1, LAPS); $('lapT').textContent = fmt(Math.max(0, R.t)) + (me.bestLap ? ' · best ' + fmt(me.bestLap) : ''); }
   const kmh = Math.abs(Math.round((R.meVf || 0) * 3.6)); $('spd').textContent = SAVE.set.units === 'mph' ? Math.round(kmh * 0.621) : kmh; $('nitro').firstElementChild.style.width = Math.round(me.nitro * 100) + '%';
   engine(kmh, input.gas);
   if (SAVE.set.mini) drawMini();
@@ -677,19 +679,30 @@ function tutDone() {
   setTimeout(() => { if (!R) return; $('resList').textContent = ''; $('resTitle').textContent = '🎓 Tutorial complete!';
     $('resInfo').textContent = (first ? '+◎ 250 coins · ' : '') + "You're ready! Drift for nitro, grab ⚡ boxes, smash cones and go win some races."; $('resOv').classList.remove('hide'); $('big').textContent = ''; }, 1200);
 }
+function stepElim(dt) {
+  const E = R.elim, me = R.me, live = R.racers.filter(c => !c.out); if (live.length < 2) return;
+  live.sort((a, b) => a.prog - b.prog); E.t -= dt;
+  if (E.t < 4 && !E.warn && live[0] === me && !me.finished) { E.warn = true; toast('⚠️ You\'re in last! Pass someone!'); tone(330, 0.15, 'square', 0.1); }
+  if (E.t > 0) return;
+  const out = live[0]; out.out = true; out.finished = true; out.place = live.length; out.time = R.t; out.v.g.visible = false; E.t = 20; E.warn = false;
+  burst(sparks, out.x, out.y + 0.6, out.z, 40, 16, 9, 0.8); burst(zap, out.x, out.y + 0.6, out.z, 24, 10, 6, 0.7);
+  toast('💥 ' + (out === me ? 'You\'re' : out.name + ' is') + ' OUT! · ' + (live.length - 1) + ' left'); tone(120, 0.25, 'sawtooth', 0.14);
+  if (out === me) { shake = Math.max(shake, 0.4); finishRace(); return; }
+  if (live.length === 2) { const w = live[1]; w.finished = true; w.place = 1; w.time = R.t; if (w === me) finishRace(); else if (me.out) {} }
+}
 function finishRace() {
   const me = R.me, place = me.place, trial = SAVE.mode === 'trial';
   if (R.dScore > 0) { R.driftBank += Math.round(R.dScore); R.dScore = 0; }
   const dc = Math.min(200, Math.floor(R.driftBank / 150)), earn = (trial ? 20 : [0, 130, 85, 60, 35, 25, 20, 15, 10][place] || 10) + Math.floor(dc / 2); // tuned down: coins were too easy
   SAVE.coins += earn; if (!trial && place === 1) SAVE.wins++;
-  const key = SAVE.track; const newBest = !SAVE.best[key] || me.time < SAVE.best[key]; if (newBest) SAVE.best[key] = me.time; if (me.bestLap && (!SAVE.bestLap[key] || me.bestLap < SAVE.bestLap[key])) SAVE.bestLap[key] = me.bestLap; SAVE.stats.races++; if (!SAVE.stats.tracks.split(',').includes(key)) SAVE.stats.tracks += (SAVE.stats.tracks ? ',' : '') + key; save(); META.check();
+  const key = SAVE.track; const newBest = !R.elim && !!me.time && (!SAVE.best[key] || me.time < SAVE.best[key]); if (newBest) SAVE.best[key] = me.time; if (me.bestLap && (!SAVE.bestLap[key] || me.bestLap < SAVE.bestLap[key])) SAVE.bestLap[key] = me.bestLap; SAVE.stats.races++; if (!SAVE.stats.tracks.split(',').includes(key)) SAVE.stats.tracks += (SAVE.stats.tracks ? ',' : '') + key; save(); META.check();
   $('big').textContent = trial ? 'FINISH' : placeOrdinal(place) + '!';
   setTimeout(() => {
     if (!R) return; const list = $('resList'); list.textContent = '';
-    const order = R.racers.slice().sort((a, b) => (a.finished && b.finished ? a.place - b.place : b.finished - a.finished || b.prog - a.prog));
-    order.forEach((c, i) => { const d = document.createElement('div'); if (c === me) d.className = 'me'; d.innerHTML = '<span></span><span></span><span></span>'; d.children[0].textContent = (i + 1) + '.'; d.children[1].textContent = c.name; d.children[2].textContent = c.finished ? fmt(c.time) : 'Lap ' + clamp(c.lap, 1, LAPS); list.appendChild(d); });
-    $('resTitle').textContent = trial ? 'Time Trial' : place === 1 ? '🏆 You won!' : 'You finished ' + placeOrdinal(place);
-    $('resInfo').textContent = '+◎ ' + earn + ' coins' + (dc ? ' (◎ ' + dc + ' drift bonus)' : '') + (R.smash ? ' · 🧡 ' + R.smash + ' cones smashed' : '') + ' · ' + (newBest ? 'NEW best time on ' + TRACKS[key].n + '! ' : 'Best: ' + fmt(SAVE.best[key]) + ' ') + (me.bestLap ? '· best lap ' + fmt(me.bestLap) : '');
+    const ek = c => c.out ? c.place : c.place === 1 ? 1 : 1.5, order = R.racers.slice().sort(R.elim ? (a, b) => ek(a) - ek(b) || b.prog - a.prog : (a, b) => (a.finished && b.finished ? a.place - b.place : b.finished - a.finished || b.prog - a.prog));
+    order.forEach((c, i) => { const d = document.createElement('div'); if (c === me) d.className = 'me'; d.innerHTML = '<span></span><span></span><span></span>'; d.children[0].textContent = (i + 1) + '.'; d.children[1].textContent = c.name; d.children[2].textContent = R.elim ? (c.out ? '💥 Out' : c.place === 1 ? '🏆 Last one standing' : 'Still racing') : c.finished ? fmt(c.time) : 'Lap ' + clamp(c.lap, 1, LAPS); list.appendChild(d); });
+    $('resTitle').textContent = trial ? 'Time Trial' : place === 1 ? (R.elim ? '🏆 Last car standing!' : '🏆 You won!') : R.elim ? '💥 Knocked out in ' + placeOrdinal(place) : 'You finished ' + placeOrdinal(place);
+    $('resInfo').textContent = '+◎ ' + earn + ' coins' + (dc ? ' (◎ ' + dc + ' drift bonus)' : '') + (R.smash ? ' · 🧡 ' + R.smash + ' cones smashed' : '') + ' · ' + (R.elim ? '💥 Elimination · ' + TRACKS[key].n + ' ' : newBest ? 'NEW best time on ' + TRACKS[key].n + '! ' : SAVE.best[key] ? 'Best: ' + fmt(SAVE.best[key]) + ' ' : '') + (me.bestLap ? '· best lap ' + fmt(me.bestLap) : '');
     $('resOv').classList.remove('hide'); $('big').textContent = '';
   }, 1800);
 }
