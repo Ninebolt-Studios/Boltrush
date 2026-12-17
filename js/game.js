@@ -25,7 +25,8 @@ const GLOWS = { none: { n: 'None', c: 0, p: 0 }, cyan: { n: 'Cyan', c: 0x3ae0ff,
   red: { n: 'Red', c: 0xff2a2a, p: 900 }, purple: { n: 'Purple', c: 0x8a5aff, p: 1200 }, white: { n: 'White', c: 0xf4f8ff, p: 1500 },
   fire: { n: 'Fire', c: 0xff7a1a, play: 1800 }, ocean: { n: 'Deep ocean', c: 0x1a6aff, play: 7200 }, toxic: { n: 'Toxic', c: 0x3aff8a, play: 18000 }, gold: { n: 'Gold', c: 0xffc93c, play: 43200 },
   // 🎄 free during the Christmas event, yours to keep
-  xmas: { n: 'Candy Cane 🎄', c: 0xff2a3a, c2: 0x3aff6a, xmas: true } };
+  xmas: { n: 'Candy Cane 🎄', c: 0xff2a3a, c2: 0x3aff6a, xmas: true },
+  ny27: { n: '2027 Gold 🎆', c: 0xffc93c, c2: 0xfff2c0, ny: true } };
 const TRACKS = {
   neon:   { n: 'Neon Harbor', d: 'City at night', sky: 0x0a0c18, fog: 0x0e1022, ground: 0x15171f, light: 0.55, sun: 0.5, road: '#26283a', edge: 0x3ae0ff, scen: 'city',
             pts: [[0,0],[120,10],[200,60],[230,150],[180,230],[90,250],[30,200],[-20,140],[-110,170],[-200,120],[-210,30],[-150,-40],[-60,-30]] },
@@ -134,6 +135,46 @@ const XM = (() => {
   }
   return { tree, snowman, present, addSnow, tick, lit };
 })();
+// 🎆 New Year event: Dec 31 – Jan 2 (Central). ?ny=1 / ?ny=0 to force.
+const NY = (() => { try { const q = new URLSearchParams(location.search).get('ny'); if (q) return q === '1'; } catch (e) {} const d = new Date(Date.now() - 6 * 3600e3), m = d.getUTCMonth(), day = d.getUTCDate(); return (m === 11 && day === 31) || (m === 0 && day <= 2); })();
+const FW = (() => {
+  const MAX = 1800, rp = new Float32Array(MAX * 3), pos = new Float32Array(MAX * 3), col = new Float32Array(MAX * 3), vel = new Float32Array(MAX * 3), base = new Float32Array(MAX * 3), life = new Float32Array(MAX), life0 = new Float32Array(MAX);
+  for (let i = 0; i < MAX; i++) pos[i * 3 + 1] = -1e5;
+  const PAL = [[1, 0.12, 0.22], [1, 0.72, 0.05], [0.15, 0.65, 1], [0.2, 1, 0.3], [0.75, 0.25, 1], [1, 0.4, 0.05], [1, 0.2, 0.75]];
+  let pts = null, geo = null, head = 0, next = 0.6, R = 60, H = 40, S = 1, rockets = [], el = null, elT = 0, ctx = null;
+  const take = () => { const i = head; head = (head + 1) % MAX; return i; };
+  function spawn(x, y, z, vx, vy, vz, c, l) { const i = take(), j = i * 3; rp[j] = x; rp[j + 1] = y; rp[j + 2] = z; vel[j] = vx; vel[j + 1] = vy; vel[j + 2] = vz; base[j] = c[0]; base[j + 1] = c[1]; base[j + 2] = c[2]; life[i] = life0[i] = l; return i; }
+  function boom(x, y, z) {
+    const c = PAL[Math.random() * PAL.length | 0], c2 = Math.random() < 0.35 ? PAL[Math.random() * PAL.length | 0] : c, n = 60 + (Math.random() * 40 | 0), sp = (9 + Math.random() * 6) * S, ring = Math.random() < 0.25;
+    for (let k = 0; k < n; k++) { let u = Math.random() * 2 - 1, a = Math.random() * 6.283; if (ring) u = (Math.random() - 0.5) * 0.12; const r = Math.sqrt(1 - u * u), s = sp * (ring ? 1 : 0.6 + Math.random() * 0.4); spawn(x, y, z, Math.cos(a) * r * s, u * s, Math.sin(a) * r * s, k % 2 ? c : c2, 1.3 + Math.random() * 0.9); }
+    pop(0.05 + Math.random() * 0.03);
+  }
+  function pop(v) { try { if (!ctx) return; if (ctx.state !== 'running') return; const len = 0.35, b = ctx.createBuffer(1, ctx.sampleRate * len | 0, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4); const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'lowpass'; f.frequency.value = 700; g.gain.value = v; s.buffer = b; s.connect(f); f.connect(g); g.connect(ctx.destination); s.start(); } catch (e) {} }
+  const _f = new THREE.Vector3(), _u = new THREE.Vector3(), _r = new THREE.Vector3();
+  function launch(cam) { const d = R * (0.8 + Math.random() * 0.5); let x, y, z; if (cam && cam.isPerspectiveCamera) { cam.getWorldDirection(_f); _u.set(0, 1, 0).applyQuaternion(cam.quaternion); _r.crossVectors(_f, _u).normalize(); const vh = 2 * d * Math.tan(cam.fov * Math.PI / 360), vw = vh * (cam.aspect || 1.6), up = vh * (0.08 + Math.random() * 0.3), sd = vw * (Math.random() - 0.5) * 0.8; x = cam.position.x + _f.x * d + _u.x * up + _r.x * sd; y = cam.position.y + _f.y * d + _u.y * up + _r.y * sd; z = cam.position.z + _f.z * d + _u.z * up + _r.z * sd; } else { const a = Math.random() * 6.283; x = Math.cos(a) * d; z = Math.sin(a) * d; y = H; } const t = 0.9 + Math.random() * 0.2, rise = H * 0.6, vy = rise / t, i = spawn(x, y - rise, z, (Math.random() - 0.5) * 2 * S, vy, (Math.random() - 0.5) * 2 * S, [1, 0.85, 0.6], t + 0.3); rockets.push({ i, t, vy }); }
+  function target() { const d = new Date(Date.now() - 6 * 3600e3), y = d.getUTCFullYear(), ny = d.getUTCMonth() === 11 ? y + 1 : y; return { ny, ms: Date.UTC(ny, 0, 1) + 6 * 3600e3 - Date.now() }; }
+  function label() { if (!el) return; const { ny, ms } = target(); if (ms > 0) { const s = Math.ceil(ms / 1000), d = s / 86400 | 0, h = s % 86400 / 3600 | 0, m = s % 3600 / 60 | 0, ss = s % 60, p = n => String(n).padStart(2, '0'); el.textContent = '🎆 ' + ny + ' in ' + (d ? d + 'd ' : '') + (d || h ? h + 'h ' : '') + p(m) + 'm ' + p(ss) + 's'; el.classList.toggle('nyBig', s <= 60); } else { el.textContent = ms > -600e3 ? '🎉 HAPPY NEW YEAR ' + ny + '! 🎉' : '🎆 Happy New Year ' + ny + '!'; el.classList.toggle('nyBig', ms > -600e3); } }
+  function init(scene, o = {}) {
+    if (pts) return; R = o.r || R; H = o.h || H; S = o.s || S;
+    geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const cv = document.createElement('canvas'); cv.width = cv.height = 32; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 32, 32);
+    const mat = new THREE.PointsMaterial({ size: o.size || 1.2, map: new THREE.CanvasTexture(cv), vertexColors: true, transparent: true, depthWrite: false, fog: false });
+    pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5; scene.add(pts);
+    try { const st = document.createElement('style'); st.textContent = '#nyPill{position:fixed;left:50%;top:' + (o.top || 'calc(env(safe-area-inset-top,0px) + 6px)') + ';transform:translateX(-50%);z-index:60;pointer-events:none;padding:4px 12px;border-radius:999px;background:rgba(10,10,20,.62);color:#ffe08a;font:700 12px/1.3 system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap;box-shadow:0 0 14px rgba(255,200,80,.35);transition:font-size .3s}#nyPill.nyBig{font-size:20px;padding:8px 18px;top:18%;color:#fff;background:rgba(40,20,60,.7);box-shadow:0 0 30px rgba(255,90,200,.6)}'; document.head.appendChild(st); el = document.createElement('div'); el.id = 'nyPill'; document.body.appendChild(el); label(); addEventListener('pointerdown', () => { try { if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (A) ctx = new A(); } if (ctx && ctx.state !== 'running') ctx.resume(); } catch (e) {} }, { passive: true }); } catch (e) {}
+  }
+  function tick(dt, cam) {
+    if (!pts) return; dt = Math.min(dt, 0.05);
+    if ((elT -= dt) <= 0) { elT = 0.25; label(); }
+    const ms = target().ms, fin = ms <= 0 && ms > -600e3 || ms > 0 && ms < 10e3;
+    if ((next -= dt) <= 0) { launch(cam); if (fin || Math.random() < 0.2) launch(cam); next = fin ? 0.15 + Math.random() * 0.2 : 0.5 + Math.random() * 1.1; }
+    for (let k = rockets.length - 1; k >= 0; k--) { const r = rockets[k]; vel[r.i * 3 + 1] = r.vy / Math.pow(0.35, dt) + 5 * S * dt; if ((r.t -= dt) <= 0) { const j = r.i * 3; boom(rp[j], rp[j + 1], rp[j + 2]); life[r.i] = 0; pos[j + 1] = -1e5; rockets.splice(k, 1); } }
+    const g = 5 * S * dt, drag = Math.pow(0.35, dt);
+    for (let i = 0; i < MAX; i++) { const j = i * 3; if (life[i] <= 0) { if (pos[j + 1] > -1e4) pos[j + 1] = -1e5; continue; } life[i] -= dt; vel[j] *= drag; vel[j + 1] = vel[j + 1] * drag - g; vel[j + 2] *= drag; rp[j] += vel[j] * dt; rp[j + 1] += vel[j + 1] * dt; rp[j + 2] += vel[j + 2] * dt; const f = life[i] / life0[i]; if (life[i] <= 0 || f < 0.4 && Math.random() < 0.5) { pos[j + 1] = -1e5; continue; } pos[j] = rp[j]; pos[j + 1] = rp[j + 1]; pos[j + 2] = rp[j + 2]; col[j] = base[j]; col[j + 1] = base[j + 1]; col[j + 2] = base[j + 2]; }
+    geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+  }
+  return { init, tick, boom, get live() { let n = 0; for (let i = 0; i < MAX; i++) if (life[i] > 0) n++; return n; } };
+})();
+try { window.__fw = FW; } catch (e) {}
 /* ---------- FX: particles + skid marks ---------- */
 function makePool(n, color, size, grav, drag) {
   const geo = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), ca = new Float32Array(n * 3), vel = new Float32Array(n * 3), life = new Float32Array(n), max = new Float32Array(n), c = new THREE.Color(color);
@@ -535,7 +576,7 @@ function loop() {
   const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
   pollPad();
   if (state === 'race' && R) stepRace(dt);
-  if (XMAS) XM.tick(dt, camera);
+  if (XMAS) XM.tick(dt, camera); if (NY) FW.tick(dt, camera);
   else if (state === 'menu' && TR) { menuT += dt * 0.05; const i = Math.floor((menuT % 1) * TR.N), s = TR.S[i]; camera.position.set(s.x - s.tx * 18 + s.tz * 10, s.y + 9, s.z - s.tz * 18 - s.tx * 10); camera.lookAt(s.x, s.y + 1, s.z); }
   renderFrame(dt);
 }
@@ -728,8 +769,8 @@ function renderMenu() {
   const gl = $('glowList'); gl.textContent = '';
   for (const [k, g] of Object.entries(GLOWS)) { const own = SAVE.glows.includes(k), b = document.createElement('button'); b.type = 'button'; b.className = 'glow' + (SAVE.glow === k ? ' on' : '') + (g.play ? ' playitem' : '');
     b.innerHTML = '<i></i><span></span><small></small>'; b.children[0].style.background = g.c ? '#' + g.c.toString(16).padStart(6, '0') : 'transparent'; if (g.c) b.children[0].style.boxShadow = '0 0 14px #' + g.c.toString(16).padStart(6, '0');
-    b.children[1].textContent = g.n; b.children[2].textContent = own ? (SAVE.glow === k ? 'Using' : 'Owned') : g.xmas ? '🎄 Christmas only' : g.play ? '⏱ ' + fmtT(g.play - (SAVE.playT || 0)) + ' left' : '◎ ' + g.p.toLocaleString();
-    b.onclick = () => { if (!own && g.xmas) { toastMenu('🎄 Free during the Christmas event (Dec 14 – Jan 2)'); return; } if (!own && g.play) { toastMenu('⏱ Play ' + fmtT(g.play) + ' to unlock ' + g.n); return; } if (!own) { if (SAVE.coins < g.p) { toastMenu('Need ◎ ' + (g.p - SAVE.coins).toLocaleString() + ' more · win races to earn coins'); return; } SAVE.coins -= g.p; SAVE.glows.push(k); } SAVE.glow = k; save(); renderMenu(); showGarageCar(); };
+    b.children[1].textContent = g.n; b.children[2].textContent = own ? (SAVE.glow === k ? 'Using' : 'Owned') : g.ny ? '🎆 New Year only' : g.xmas ? '🎄 Christmas only' : g.play ? '⏱ ' + fmtT(g.play - (SAVE.playT || 0)) + ' left' : '◎ ' + g.p.toLocaleString();
+    b.onclick = () => { if (!own && g.ny) { toastMenu('🎆 Free during the New Year event (Dec 31 – Jan 2)'); return; } if (!own && g.xmas) { toastMenu('🎄 Free during the Christmas event (Dec 14 – Jan 2)'); return; } if (!own && g.play) { toastMenu('⏱ Play ' + fmtT(g.play) + ' to unlock ' + g.n); return; } if (!own) { if (SAVE.coins < g.p) { toastMenu('Need ◎ ' + (g.p - SAVE.coins).toLocaleString() + ' more · win races to earn coins'); return; } SAVE.coins -= g.p; SAVE.glows.push(k); } SAVE.glow = k; save(); renderMenu(); showGarageCar(); };
     gl.appendChild(b); }
   $('playTime').textContent = '⏱ Time racing: ' + fmtT(SAVE.playT || 0) + ' · dashed underglows unlock free the longer you play';
 }
@@ -919,7 +960,7 @@ setTimeout(() => { try {
 } catch (e) {} }, 0);
 // links like ?join=ABCD (from a friend's Join button in another game) open that room
 setTimeout(() => { try { const j = new URLSearchParams(location.search).get('join'); if (SOC.rooms && j && /^[A-Za-z]{4}$/.test(j)) { history.replaceState(null, '', location.pathname); setTimeout(() => { if (NET.role === 'off') { if ($('codeJoin')) $('codeJoin').value = j.toUpperCase(); joinRoom(j); } }, 1500); } } catch (e) {} }, 0);
-function checkPlaytime() { if (XMAS && !SAVE.glows.includes('xmas')) { SAVE.glows.push('xmas'); save(); setTimeout(() => { try { toastMenu('🎄 Merry Christmas! Free Candy Cane underglow'); } catch (e) {} }, 400); } let got = null; for (const [k, g] of Object.entries(GLOWS)) if (g.play && (SAVE.playT || 0) >= g.play && !SAVE.glows.includes(k)) { SAVE.glows.push(k); got = g; } if (got) { save(); try { toastMenu('⏱ Playtime reward unlocked: ' + got.n + ' underglow!'); } catch (e) {} } }
+function checkPlaytime() { if (NY && !SAVE.glows.includes('ny27')) { SAVE.glows.push('ny27'); save(); setTimeout(() => { try { toastMenu('🎆 Happy New Year! Free 2027 Gold underglow'); } catch (e) {} }, 1400); } if (XMAS && !SAVE.glows.includes('xmas')) { SAVE.glows.push('xmas'); save(); setTimeout(() => { try { toastMenu('🎄 Merry Christmas! Free Candy Cane underglow'); } catch (e) {} }, 400); } let got = null; for (const [k, g] of Object.entries(GLOWS)) if (g.play && (SAVE.playT || 0) >= g.play && !SAVE.glows.includes(k)) { SAVE.glows.push(k); got = g; } if (got) { save(); try { toastMenu('⏱ Playtime reward unlocked: ' + got.n + ' underglow!'); } catch (e) {} } }
 setInterval(() => { if (state === 'race' && R && !R.tut && !document.hidden) { SAVE.playT = (SAVE.playT || 0) + 5; checkPlaytime(); if (((SAVE.playT / 5) | 0) % 6 === 0) save(); } }, 5000);
 function toastMenu(t) { const b = $('raceBtn'), o = b.textContent; b.textContent = t; setTimeout(() => b.textContent = o, 1800); }
 let garageCar = null;
@@ -1183,6 +1224,6 @@ renderMenu();
 // let the Ninebolt splash paint first, then build the world behind it
 setTimeout(() => { window.__nbBusy = () => state === 'race' || state === 'paused';
 try { if (sessionStorage.getItem('br-upd')) { sessionStorage.removeItem('br-upd'); setTimeout(() => { try { toastMenu('✨ Updated to the newest version!'); } catch (e) {} }, 2600); } } catch (e) {}
-if (XMAS) XM.addSnow(60, isTouch ? 1200 : 2200, 0.6); buildTrack(SAVE.track); showGarageCar(); renderMenu(); loop(); requestAnimationFrame(() => requestAnimationFrame(() => { try { window.__splashReady && window.__splashReady(); } catch (e) {} })); }, 80);
+if (NY) FW.init(scene, { r: 95, h: 60, size: 3.2, s: 1.4 }); if (XMAS) XM.addSnow(60, isTouch ? 1200 : 2200, 0.6); buildTrack(SAVE.track); showGarageCar(); renderMenu(); loop(); requestAnimationFrame(() => requestAnimationFrame(() => { try { window.__splashReady && window.__splashReady(); } catch (e) {} })); }, 80);
 window.__br = { get R() { return R; }, get state() { return state; }, input, SAVE, startRace, get TR() { return TR; }, stepRace: dt => stepRace(dt), aiControl: (c, dt) => aiControl(c, dt), useItem: c => useItem(c), giveItem: c => giveItem(c), spinOut: (c, d) => spinOut(c, d), TUT };
 })();

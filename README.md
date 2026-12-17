@@ -32,6 +32,7 @@
 ## Updates
 | Version | What's new |
 |---|---|
+| **v13** | **🎆 New Year event (Dec 31 – Jan 2):** fireworks burst over every track, a live countdown to 2027 at the top of the screen (it goes big for the last minute and the first 10 minutes of the new year, with an extra-big fireworks finale), and everyone gets a free **2027 Gold underglow** that stays yours forever |
 | **v12** | **New track: 🌴 Jungle Ruins.** A hilly rainforest circuit past crumbling stone pillars and mossy arches, with an ancient temple glowing in the distance. Race it solo, in Time Trial, or online |
 | **v11** | **🌐 Online races!** Host a room and share the 4-letter code, or join a friend's. Up to **8 racers**, and the host picks the track and can fill empty spots with rivals. ⚡ Shocks hit real players, there's **💬 quick chat** in the room and during the race, and friends get a **Join** button when you're hosting. **Fix:** races were paying no coins and not counting wins since v8. Coins and wins count again |
 | **v10** | **👥 Friends:** add friends by their 6-letter friend code (the same code in every Ninebolt game, including Ashfall), see who's online and what they're playing, and tap **Join** to hop into their room, even if they're in a different Ninebolt game. (Boltrush doesn't have online races yet, so there's no chat here.) |
