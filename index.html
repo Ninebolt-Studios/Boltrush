@@ -11,10 +11,10 @@
 <link rel="icon" href="boltrush-192.png">
 <link rel="apple-touch-icon" href="boltrush-touch.png">
 <link rel="manifest" href="manifest.webmanifest">
-<script>/* auto-update: when a new version is published, reload into it (never in the middle of a race / match / room) */(function(){var B='20261216211843',want='';function go(){if(!want||(window.__nbBusy&&window.__nbBusy()))return;if(sessionStorage.getItem('br-rl')===want)return;sessionStorage.setItem('br-rl',want);sessionStorage.setItem('br-upd','1');location.replace(location.pathname+'?v='+want+location.hash);}function ck(){try{fetch(location.pathname+'?c='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=t.match(/var B='(\d+)'/);if(m&&m[1]!==B){want=m[1];go();}}).catch(function(){});}catch(e){}}ck();document.addEventListener('visibilitychange',function(){if(!document.hidden)ck();});window.addEventListener('pageshow',function(e){if(e.persisted)ck();});setInterval(ck,600000);window.__nbUpd=go;})();</script>
+<script>/* auto-update: when a new version is published, reload into it (never in the middle of a race / match / room) */(function(){var B='20261217022640',want='';function go(){if(!want||(window.__nbBusy&&window.__nbBusy()))return;if(sessionStorage.getItem('br-rl')===want)return;sessionStorage.setItem('br-rl',want);sessionStorage.setItem('br-upd','1');location.replace(location.pathname+'?v='+want+location.hash);}function ck(){try{fetch(location.pathname+'?c='+Date.now(),{cache:'no-store'}).then(function(r){return r.ok?r.text():''}).then(function(t){var m=t.match(/var B='(\d+)'/);if(m&&m[1]!==B){want=m[1];go();}}).catch(function(){});}catch(e){}}ck();document.addEventListener('visibilitychange',function(){if(!document.hidden)ck();});window.addEventListener('pageshow',function(e){if(e.persisted)ck();});setInterval(ck,600000);window.__nbUpd=go;})();</script>
 
 <meta name="apple-mobile-web-app-title" content="Boltrush">
-<link rel="stylesheet" href="css/style.css?v=20261216211843">
+<link rel="stylesheet" href="css/style.css?v=20261217022640">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -36,6 +36,10 @@ if(img.complete&&img.naturalWidth)show();else{img.addEventListener('load',show);
     <div class="card"><h3>Track</h3><div class="row" id="trackList"></div><div class="best" id="bestTxt"></div></div>
     <div class="card"><h3>Mode</h3><div class="row" id="modeList"></div></div>
     <div class="card"><h3>Garage</h3><div class="cars" id="carList"></div><div class="row" id="paintList" style="margin-top:10px"></div><div class="best" style="margin:12px 0 6px">Underglow</div><div class="glows" id="glowList"></div><div class="best" id="playTime" style="margin-top:8px"></div></div>
+    <div class="card"><h3>🌐 Race online</h3>
+      <input class="inp" id="onName" maxlength="14" placeholder="Your racer name" autocomplete="nickname" style="margin-bottom:8px">
+      <div class="acrow"><button class="go" id="hostBtn" type="button">Host a room</button><div style="display:flex;gap:6px"><input class="inp" id="codeJoin" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" style="text-transform:uppercase;letter-spacing:.2em;text-align:center;margin:0;min-width:0"><button class="go alt" id="joinBtn" type="button" style="width:auto;flex:none;padding:12px 14px;font-size:14px">Join</button></div></div>
+      <div class="best" id="netMsg" style="margin-top:8px">Up to 8 racers. Share the 4-letter code with your friends.</div></div>
     <div class="card" id="frCard"><h3>👥 Friends</h3><div class="best" id="frMine" style="margin:-4px 0 10px"></div>
       <div style="display:flex;gap:6px"><input class="inp" id="frIn" maxlength="6" placeholder="FRIEND CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" style="text-transform:uppercase;letter-spacing:.15em;text-align:center"><button class="go alt" id="frAdd" type="button" style="width:auto;flex:none;padding:10px 18px;font-size:14px">Add</button></div>
       <div class="best" id="frMsg" style="margin:6px 0 0"></div><div id="frList"></div></div>
@@ -59,7 +63,7 @@ if(img.complete&&img.naturalWidth)show();else{img.addEventListener('load',show);
   <div class="hbox hide" id="hItem"><span id="itemIco"></span><small id="itemTxt"></small></div>
   <div id="drift"></div>
   <div id="tutBox" class="hide"><b id="tutStep">TUTORIAL</b><span id="tutTxt"></span><i><u id="tutBar"></u></i></div>
-  <div id="toast"></div>
+  <div id="toast"></div><button id="qcBtn" class="hide" type="button" aria-label="Quick chat">💬</button><div id="qcBar" class="hide"></div><div id="qcFeed"></div>
   <button id="pauseBtn" type="button" aria-label="Pause">❚❚</button>
 </div>
 
@@ -68,6 +72,15 @@ if(img.complete&&img.naturalWidth)show();else{img.addEventListener('load',show);
   <div class="tb" id="tBrake">BRAKE</div><div class="tb" id="tDrift">DRIFT</div><div class="tb" id="tNitro">NITRO</div><div class="tb" id="tGas">GAS</div><div class="tb" id="tItem">⚡</div>
 </div>
 
+<div class="ov hide" id="lobbyOv"><div class="card" style="width:min(560px,100%)"><h3>🌐 Online race</h3>
+  <div class="best" style="text-align:center">Room code</div><div class="code" id="lobCode">----</div>
+  <div class="best" style="text-align:center" id="lobInfo"></div>
+  <div class="plist" id="lobList"></div>
+  <div id="lobHost"><div class="best" style="margin:10px 0 6px">Track</div><div class="row" id="lobTrack"></div><div class="best" style="margin:10px 0 6px">Fill empty spots with rivals</div><div class="row" id="lobBots"></div>
+    <button class="go" id="lobStart" type="button" style="margin-top:12px">🏁 START RACE</button></div>
+  <div class="best hide" id="lobWait" style="text-align:center;margin:10px 0">Waiting for the host to start…</div>
+  <div id="qcLobFeed"></div><div id="qcLob"></div>
+  <button class="go alt" id="lobLeave" type="button" style="margin-top:8px">Leave room</button></div></div>
 <div class="ov hide" id="resOv"><div class="card"><h3 id="resTitle">Results</h3><div class="res" id="resList"></div><div class="best" id="resInfo"></div><div class="btns" style="margin-top:12px"><button class="go" id="againBtn" type="button">↻ RACE AGAIN</button><button class="go alt" id="menuBtn" type="button">Menu</button></div></div></div>
 <div class="ov hide" id="setOv" style="z-index:40"><div class="card" style="max-height:88vh;overflow-y:auto"><h3>⚙️ Settings</h3>
   <div id="setRows"></div>
@@ -88,7 +101,7 @@ if(img.complete&&img.naturalWidth)show();else{img.addEventListener('load',show);
   <button class="go" id="ctrlClose" type="button">Got it</button></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/game.js?v=20261216211843"></script>
+<script src="js/game.js?v=20261217022640"></script>
 <script>/* offline + installable app */ try { if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {})); } catch (e) {}</script>
 </body>
 </html>

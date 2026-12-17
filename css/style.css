@@ -124,3 +124,9 @@
 #qcLobFeed div { background: rgba(255,255,255,.08); font-size: 13px; }
 #qcFeed b, #qcLobFeed b { color: #ffd23f; }
 @keyframes qcIn { from { transform: translateX(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* 🌐 online lobby */
+.code { text-align: center; font: 900 46px/1.1 system-ui, sans-serif; letter-spacing: .25em; margin: 4px 0 6px; color: var(--bolt); user-select: all; }
+.plist { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+.plist div { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.05); font-weight: 700; font-size: 14px; }
+.plist i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
